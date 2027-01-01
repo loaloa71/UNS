@@ -7,6 +7,7 @@ import {
   checkAndApplyUpdates,
   fetchRemoteVersionInfo,
   compareVersions,
+  applyWebFrontendUpdate,
 } from '../utils/versionCheckService';
 
 interface AppUpdatesSectionProps {
@@ -47,11 +48,12 @@ export function AppUpdatesSection({ onNotify }: AppUpdatesSectionProps) {
         setRemoteMeta(meta);
         setUpdateAvailable(true);
       });
-      onNotify('تم تحديث التطبيق بنجاح مع الحفاظ التام على بياناتك وتقدمك المحلي.');
-      setModalOpen(false);
+      onNotify('جاري تحديث ملفات الواجهة والمنطق وتفريغ الكاش القديم...');
+      setTimeout(() => {
+        applyWebFrontendUpdate();
+      }, 1200);
     } catch {
       onNotify('تعذر تنزيل التحديث الشامل حالياً.');
-    } finally {
       setUpdatingNow(false);
     }
   };

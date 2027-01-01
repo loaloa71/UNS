@@ -14,13 +14,13 @@ export interface VersionMetadata {
   downloadUrl?: string;
 }
 
-const GITHUB_RAW_VERSION_URL = 'https://raw.githubusercontent.com/loaloa71/UNS/main/version.json';
+const GITHUB_PAGES_VERSION_URL = 'https://loaloa71.github.io/UNS/version.json';
 
 export async function fetchRemoteVersionInfo(): Promise<VersionMetadata | null> {
   try {
-    const res = await fetch(`${GITHUB_RAW_VERSION_URL}?_t=${Date.now()}`, {
+    const res = await fetch(`${GITHUB_PAGES_VERSION_URL}?_t=${Date.now()}`, {
       signal: AbortSignal.timeout(8_000),
-      headers: { Accept: 'application/json' },
+      headers: { Accept: 'application/json', 'Cache-Control': 'no-cache' },
     });
     if (!res.ok) return null;
     const data = (await res.json()) as VersionMetadata;
@@ -46,11 +46,11 @@ export async function checkAndApplyUpdates(
   onNotify: (msg: string) => void,
   onUpdateAvailable?: (meta: VersionMetadata) => void
 ): Promise<void> {
-  onNotify('جارٍ التحقق من وجود تحديثات جديدة من GitHub...');
+  onNotify('جارٍ التحقق من وجود تحديثات جديدة من GitHub Pages...');
   const remote = await fetchRemoteVersionInfo();
 
   if (!remote) {
-    onNotify('أنت تستخدم أحدث إصدار متاح، أو تعذر الاتصال بـ GitHub حالياً.');
+    onNotify('أنت تستخدم أحدث إصدار متاح، أو تعذر الاتصال بـ GitHub Pages حالياً.');
     return;
   }
 
@@ -64,10 +64,10 @@ export async function checkAndApplyUpdates(
     onUpdateAvailable(remote);
   }
 
-  // If running on native Capacitor Android/iOS APK, attempt OTA bundle update via CapacitorUpdater
+  // If running on native Capacitor Android/iOS APK, attempt OTA bundle update
   if (Capacitor.isNativePlatform()) {
     try {
-      onNotify(`تم العثور على الإصدار ${remote.version}! جارٍ تنزيل التحديث في الخلفية...`);
+      onNotify(`تم العثور على الإصدار ${remote.version}! جارٍ تنزيل التحديث...`);
       const update = await CapacitorUpdater.getLatest();
       if (update && update.url) {
         const downloaded = await CapacitorUpdater.download({
@@ -75,13 +75,34 @@ export async function checkAndApplyUpdates(
           url: update.url,
         });
         await CapacitorUpdater.set({ id: downloaded.id });
-        onNotify('تم تطبيق التحديث الشامل بنجاح! يتم إعادة تشغيل التطبيق...');
+        onNotify('تم تطبيق التحديث الشامل بنجاح!');
         return;
       }
     } catch {
-      // Fallback to web reload / notification below
+      // Fallback below
     }
   }
 
-  onNotify(`يتوفر تحديث جديد (${remote.version})! تم الاحتفاظ بكافة بياناتك المحلية بأمان.`);
+  onNotify(`يتوفر تحديث جديد (${remote.version})! يتم تحديث ملفات الواجهة والمنطق مع الحفاظ التام على بياناتك المحلية.`);
+}
+
+/**
+ * Reloads the web app while clearing browser HTTP/ServiceWorker caches
+ * so new frontend assets load instantly without touching localStorage or IndexedDB.
+ */
+export function applyWebFrontendUpdate(): void {
+  try {
+    if (typeof window !== 'undefined') {
+      if ('caches' in window) {
+        void caches.keys().then((names) => {
+          names.forEach((name) => {
+            void caches.delete(name);
+          });
+        });
+      }
+      window.location.reload();
+    }
+  } catch {
+    window.location.reload();
+  }
 }
