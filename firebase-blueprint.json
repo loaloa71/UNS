@@ -1,0 +1,130 @@
+{
+  "entities": {
+    "StudentProfile": {
+      "title": "StudentProfile",
+      "description": "Public study profile for a student (contains no PII such as email or phone).",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 50 },
+        "studyId": { "type": "string", "minLength": 9, "maxLength": 9, "pattern": "^#UNS-[A-Z0-9]{4}$" },
+        "statusText": { "type": "string", "minLength": 0, "maxLength": 100 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "studyId", "statusText", "createdAt", "updatedAt"]
+    },
+    "StudyIdDirectoryEntry": {
+      "title": "StudyIdDirectoryEntry",
+      "description": "Exact-code lookup entry mapping UNS-XXXX codes to student UID and display name.",
+      "type": "object",
+      "properties": {
+        "code": { "type": "string", "minLength": 8, "maxLength": 8, "pattern": "^UNS-[A-Z0-9]{4}$" },
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 50 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["code", "uid", "displayName", "createdAt"]
+    },
+    "FollowingEntry": {
+      "title": "FollowingEntry",
+      "description": "A study friend that a student follows.",
+      "type": "object",
+      "properties": {
+        "targetUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "studyId": { "type": "string", "minLength": 9, "maxLength": 9, "pattern": "^#UNS-[A-Z0-9]{4}$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 50 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["targetUid", "studyId", "displayName", "createdAt"]
+    },
+    "StudyInvite": {
+      "title": "StudyInvite",
+      "description": "One-click invitation to join a friend's Study Room.",
+      "type": "object",
+      "properties": {
+        "roomCode": { "type": "string", "minLength": 4, "maxLength": 8, "pattern": "^[A-Z0-9]{4,8}$" },
+        "roomName": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "fromUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "fromName": { "type": "string", "minLength": 1, "maxLength": 50 },
+        "durationMinutes": { "type": "number" },
+        "status": { "type": "string", "enum": ["pending", "accepted", "dismissed"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["roomCode", "roomName", "fromUid", "fromName", "durationMinutes", "status", "createdAt", "updatedAt"]
+    },
+    "StudyRoom": {
+      "title": "StudyRoom",
+      "description": "A shared group study room with synchronized phase and host controls.",
+      "type": "object",
+      "properties": {
+        "code": { "type": "string", "minLength": 4, "maxLength": 8, "pattern": "^[A-Z0-9]{4,8}$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "hostUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "hostName": { "type": "string", "minLength": 1, "maxLength": 50 },
+        "durationMinutes": { "type": "number" },
+        "phase": { "type": "string", "enum": ["focus", "break", "ended"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["code", "name", "hostUid", "hostName", "durationMinutes", "phase", "createdAt", "updatedAt"]
+    },
+    "RoomMember": {
+      "title": "RoomMember",
+      "description": "Active member participating inside a Study Room.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 50 },
+        "studyId": { "type": "string", "minLength": 9, "maxLength": 9, "pattern": "^#UNS-[A-Z0-9]{4}$" },
+        "status": { "type": "string", "enum": ["focus", "break", "online"] },
+        "joinedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "studyId", "status", "joinedAt"]
+    },
+    "RoomMessage": {
+      "title": "RoomMessage",
+      "description": "Discussion message inside a Study Room group chat.",
+      "type": "object",
+      "properties": {
+        "senderUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "senderName": { "type": "string", "minLength": 1, "maxLength": 50 },
+        "text": { "type": "string", "minLength": 1, "maxLength": 500 },
+        "kind": { "type": "string", "enum": ["chat", "break_note", "quick"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["senderUid", "senderName", "text", "kind", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/studentProfiles/{uid}": {
+      "schema": { "$ref": "#/entities/StudentProfile" },
+      "description": "Public student study profile without PII."
+    },
+    "/studyIdDirectory/{code}": {
+      "schema": { "$ref": "#/entities/StudyIdDirectoryEntry" },
+      "description": "Exact-code lookup directory to find friends by #UNS-XXXX without listing all users."
+    },
+    "/studentProfiles/{uid}/following/{targetUid}": {
+      "schema": { "$ref": "#/entities/FollowingEntry" },
+      "description": "Subcollection of friends followed by a student."
+    },
+    "/studentProfiles/{uid}/invites/{inviteId}": {
+      "schema": { "$ref": "#/entities/StudyInvite" },
+      "description": "One-click study room invitations received by a student."
+    },
+    "/studyRooms/{roomCode}": {
+      "schema": { "$ref": "#/entities/StudyRoom" },
+      "description": "Shared group study room state."
+    },
+    "/studyRooms/{roomCode}/members/{memberUid}": {
+      "schema": { "$ref": "#/entities/RoomMember" },
+      "description": "Members currently inside a study room."
+    },
+    "/studyRooms/{roomCode}/messages/{msgId}": {
+      "schema": { "$ref": "#/entities/RoomMessage" },
+      "description": "Real-time group study chat messages restricted to room members."
+    }
+  }
+}

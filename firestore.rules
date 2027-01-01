@@ -1,0 +1,279 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ── Global Primitives ────────────────────────────────────────
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidDirectoryCode(code) {
+      return code is string && code.size() == 8 && code.matches('^UNS-[A-Z0-9]{4}$');
+    }
+
+    function isValidStudyId(studyId) {
+      return studyId is string && studyId.size() == 9 && studyId.matches('^#UNS-[A-Z0-9]{4}$');
+    }
+
+    function isValidRoomCode(code) {
+      return code is string && code.size() >= 4 && code.size() <= 8 && code.matches('^[A-Z0-9]{4,8}$');
+    }
+
+    function isRoomHost(roomCode) {
+      return isSignedIn() &&
+        exists(/databases/$(database)/documents/studyRooms/$(roomCode)) &&
+        get(/databases/$(database)/documents/studyRooms/$(roomCode)).data.hostUid == request.auth.uid;
+    }
+
+    function isRoomMember(roomCode) {
+      return isSignedIn() &&
+        exists(/databases/$(database)/documents/studyRooms/$(roomCode)) &&
+        exists(/databases/$(database)/documents/studyRooms/$(roomCode)/members/$(request.auth.uid));
+    }
+
+    // ── Validation Blueprints ────────────────────────────────────
+    function isValidStudentProfile(data, uid) {
+      return data.keys().hasAll(['uid', 'displayName', 'studyId', 'statusText', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'displayName', 'studyId', 'statusText', 'createdAt', 'updatedAt']) &&
+        isValidId(data.uid) && data.uid == uid &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 50 &&
+        isValidStudyId(data.studyId) &&
+        data.statusText is string && data.statusText.size() <= 100 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidDirectoryEntry(data, code) {
+      return data.keys().hasAll(['code', 'uid', 'displayName', 'createdAt']) &&
+        data.keys().hasOnly(['code', 'uid', 'displayName', 'createdAt']) &&
+        data.code is string && data.code == code &&
+        isValidId(data.uid) &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 50 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidFollowing(data, targetUid) {
+      return data.keys().hasAll(['targetUid', 'studyId', 'displayName', 'createdAt']) &&
+        data.keys().hasOnly(['targetUid', 'studyId', 'displayName', 'createdAt']) &&
+        isValidId(data.targetUid) && data.targetUid == targetUid &&
+        isValidStudyId(data.studyId) &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 50 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidInvite(data) {
+      return data.keys().hasAll(['roomCode', 'roomName', 'fromUid', 'fromName', 'durationMinutes', 'status', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['roomCode', 'roomName', 'fromUid', 'fromName', 'durationMinutes', 'status', 'createdAt', 'updatedAt']) &&
+        isValidRoomCode(data.roomCode) &&
+        data.roomName is string && data.roomName.size() >= 1 && data.roomName.size() <= 60 &&
+        isValidId(data.fromUid) &&
+        data.fromName is string && data.fromName.size() >= 1 && data.fromName.size() <= 50 &&
+        data.durationMinutes is number && data.durationMinutes >= 5 && data.durationMinutes <= 360 &&
+        data.status in ['pending', 'accepted', 'dismissed'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidStudyRoom(data, roomCode) {
+      return data.keys().hasAll(['code', 'name', 'hostUid', 'hostName', 'durationMinutes', 'phase', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['code', 'name', 'hostUid', 'hostName', 'durationMinutes', 'phase', 'createdAt', 'updatedAt']) &&
+        data.code is string && data.code == roomCode &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 60 &&
+        isValidId(data.hostUid) &&
+        data.hostName is string && data.hostName.size() >= 1 && data.hostName.size() <= 50 &&
+        data.durationMinutes is number && data.durationMinutes >= 5 && data.durationMinutes <= 360 &&
+        data.phase in ['focus', 'break', 'ended'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidRoomMember(data, memberUid) {
+      return data.keys().hasAll(['uid', 'displayName', 'studyId', 'status', 'joinedAt']) &&
+        data.keys().hasOnly(['uid', 'displayName', 'studyId', 'status', 'joinedAt']) &&
+        isValidId(data.uid) && data.uid == memberUid &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 50 &&
+        isValidStudyId(data.studyId) &&
+        data.status in ['focus', 'break', 'online'] &&
+        data.joinedAt is timestamp;
+    }
+
+    function isValidRoomMessage(data) {
+      return data.keys().hasAll(['senderUid', 'senderName', 'text', 'kind', 'createdAt']) &&
+        data.keys().hasOnly(['senderUid', 'senderName', 'text', 'kind', 'createdAt']) &&
+        isValidId(data.senderUid) &&
+        data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 50 &&
+        data.text is string && data.text.size() >= 1 && data.text.size() <= 500 &&
+        data.kind in ['chat', 'break_note', 'quick'] &&
+        data.createdAt is timestamp;
+    }
+
+    // ── /studentProfiles/{uid} ───────────────────────────────────
+    match /studentProfiles/{uid} {
+      allow get: if isSignedIn() && isValidId(uid);
+      allow create: if isVerified() &&
+        isValidId(uid) &&
+        request.auth.uid == uid &&
+        isValidStudentProfile(incoming(), uid) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerified() &&
+        isValidId(uid) &&
+        request.auth.uid == uid &&
+        isValidStudentProfile(incoming(), uid) &&
+        incoming().uid == existing().uid &&
+        incoming().studyId == existing().studyId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'statusText', 'updatedAt']);
+
+      // Personal Following / Friends List
+      match /following/{targetUid} {
+        allow get: if isSignedIn() && isValidId(uid) && isValidId(targetUid) && request.auth.uid == uid;
+        allow list: if isSignedIn() && request.auth.uid == uid;
+        allow create: if isVerified() &&
+          isValidId(uid) &&
+          isValidId(targetUid) &&
+          request.auth.uid == uid &&
+          targetUid != uid &&
+          isValidFollowing(incoming(), targetUid) &&
+          incoming().createdAt == request.time &&
+          exists(/databases/$(database)/documents/studentProfiles/$(targetUid));
+        allow delete: if isVerified() && isValidId(uid) && isValidId(targetUid) && request.auth.uid == uid;
+      }
+
+      // One-Click Study Room Invitations
+      match /invites/{inviteId} {
+        allow get: if isSignedIn() && isValidId(uid) && isValidId(inviteId) && request.auth.uid == uid;
+        allow list: if isSignedIn() && request.auth.uid == uid;
+        allow create: if isVerified() &&
+          isValidId(uid) &&
+          isValidId(inviteId) &&
+          uid != request.auth.uid &&
+          isValidInvite(incoming()) &&
+          incoming().fromUid == request.auth.uid &&
+          incoming().status == 'pending' &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          exists(/databases/$(database)/documents/studyRooms/$(incoming().roomCode));
+        allow update: if isVerified() &&
+          isValidId(uid) &&
+          isValidId(inviteId) &&
+          request.auth.uid == uid &&
+          isValidInvite(incoming()) &&
+          incoming().roomCode == existing().roomCode &&
+          incoming().fromUid == existing().fromUid &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          existing().status == 'pending' &&
+          incoming().status in ['accepted', 'dismissed'] &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+        allow delete: if isVerified() && isValidId(uid) && isValidId(inviteId) && request.auth.uid == uid;
+      }
+    }
+
+    // ── /studyIdDirectory/{code} (Exact ID lookup only) ──────────
+    match /studyIdDirectory/{code} {
+      allow get: if isSignedIn() && isValidDirectoryCode(code);
+      allow create: if isVerified() &&
+        isValidDirectoryCode(code) &&
+        isValidDirectoryEntry(incoming(), code) &&
+        incoming().uid == request.auth.uid &&
+        incoming().createdAt == request.time;
+      allow update: if isVerified() &&
+        isValidDirectoryCode(code) &&
+        existing().uid == request.auth.uid &&
+        isValidDirectoryEntry(incoming(), code) &&
+        incoming().uid == existing().uid &&
+        incoming().code == existing().code &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['displayName']);
+    }
+
+    // ── /studyRooms/{roomCode} ───────────────────────────────────
+    match /studyRooms/{roomCode} {
+      allow get: if isSignedIn() && isValidRoomCode(roomCode);
+      allow create: if isVerified() &&
+        isValidRoomCode(roomCode) &&
+        isValidStudyRoom(incoming(), roomCode) &&
+        incoming().hostUid == request.auth.uid &&
+        incoming().phase in ['focus', 'break'] &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerified() &&
+        isValidRoomCode(roomCode) &&
+        isValidStudyRoom(incoming(), roomCode) &&
+        existing().hostUid == request.auth.uid &&
+        existing().phase != 'ended' &&
+        incoming().code == existing().code &&
+        incoming().hostUid == existing().hostUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['name', 'durationMinutes', 'phase', 'updatedAt']);
+
+      // Room Members Subcollection
+      match /members/{memberUid} {
+        allow get: if isSignedIn() && isValidRoomCode(roomCode) && isValidId(memberUid) &&
+          exists(/databases/$(database)/documents/studyRooms/$(roomCode));
+        allow list: if isSignedIn() &&
+          exists(/databases/$(database)/documents/studyRooms/$(roomCode));
+        allow create: if isVerified() &&
+          isValidRoomCode(roomCode) &&
+          isValidId(memberUid) &&
+          request.auth.uid == memberUid &&
+          isValidRoomMember(incoming(), memberUid) &&
+          incoming().joinedAt == request.time &&
+          exists(/databases/$(database)/documents/studyRooms/$(roomCode));
+        allow update: if isVerified() &&
+          isValidRoomCode(roomCode) &&
+          isValidId(memberUid) &&
+          request.auth.uid == memberUid &&
+          isValidRoomMember(incoming(), memberUid) &&
+          incoming().uid == existing().uid &&
+          incoming().joinedAt == existing().joinedAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'status']);
+        allow delete: if isVerified() &&
+          isValidRoomCode(roomCode) &&
+          isValidId(memberUid) &&
+          (request.auth.uid == memberUid || isRoomHost(roomCode));
+      }
+
+      // Group Study Chat Messages (Master Gate: Room Members Only)
+      match /messages/{msgId} {
+        allow get: if isSignedIn() && isValidRoomCode(roomCode) && isValidId(msgId) && isRoomMember(roomCode);
+        allow list: if isRoomMember(roomCode);
+        allow create: if isVerified() &&
+          isValidRoomCode(roomCode) &&
+          isValidId(msgId) &&
+          isValidRoomMessage(incoming()) &&
+          incoming().senderUid == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          isRoomMember(roomCode);
+        allow delete: if isVerified() &&
+          isValidRoomCode(roomCode) &&
+          isValidId(msgId) &&
+          (existing().senderUid == request.auth.uid || isRoomHost(roomCode));
+      }
+    }
+  }
+}

@@ -1,0 +1,564 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "IBM Plex Sans Arabic", system-ui, -apple-system, sans-serif;
+  --font-quran: "Amiri", Georgia, serif;
+  --color-emerald-deep: #0d4f3c;
+  --color-emerald-primary: #146c53;
+  --color-emerald-soft: #268b6d;
+  --color-emerald-wash: #e9f3ef;
+  --color-emerald-tint: #f3f8f6;
+  --color-gold-accent: #c49a3a;
+  --color-gold-light: #e4c678;
+  --color-gold-wash: #faf4e4;
+  --color-ink: #172621;
+  --color-ink-muted: #566b63;
+  --color-ink-subtle: #788c84;
+  --color-surface: #ffffff;
+  --color-canvas: #f5f8f6;
+  --color-hairline: #e2ebe7;
+}
+
+:root {
+  --sakina-arabic-font: "Amiri", Georgia, serif;
+  --sakina-font-scale: 1;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    font-size: calc(16px * var(--sakina-font-scale, 1));
+    background-color: #ebf1ee;
+    color: var(--color-ink);
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100dvh;
+    overflow-x: hidden;
+  }
+
+  button,
+  [role="button"] {
+    cursor: pointer;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-emerald-primary);
+    outline-offset: 2px;
+  }
+}
+
+.font-quran {
+  font-family: var(--sakina-arabic-font, var(--font-quran));
+}
+
+.font-uthmani {
+  font-family: var(--sakina-arabic-font, "Amiri Quran", "Amiri", Georgia, serif);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.safe-area-top {
+  padding-top: max(env(safe-area-inset-top, 0px), 0.75rem);
+}
+
+.safe-area-bottom {
+  padding-bottom: max(env(safe-area-inset-bottom, 0px), 0.5rem);
+}
+
+.safe-area-overlay {
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+/* Clean custom scroll area inside mobile viewport */
+.mobile-scroll {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.mobile-scroll::-webkit-scrollbar {
+  display: none;
+}
+
+@keyframes ripple-ring {
+  0% {
+    transform: scale(0.9);
+    opacity: 0.55;
+  }
+  100% {
+    transform: scale(1.22);
+    opacity: 0;
+  }
+}
+
+@keyframes sheet-up {
+  from {
+    transform: translateY(28px);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+@keyframes soft-pop {
+  0% {
+    transform: scale(1);
+  }
+  45% {
+    transform: scale(0.96);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes slow-drift {
+  0% {
+    transform: scale(1.02) translate3d(0, 0, 0);
+  }
+  50% {
+    transform: scale(1.1) translate3d(-1.5%, -1.2%, 0);
+  }
+  100% {
+    transform: scale(1.02) translate3d(0, 0, 0);
+  }
+}
+
+@keyframes verse-fade {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-ripple-ring {
+  animation: ripple-ring 420ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-sheet-up {
+  animation: sheet-up 200ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-soft-pop {
+  animation: soft-pop 160ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.animate-slow-drift {
+  animation: slow-drift 26s ease-in-out infinite;
+  will-change: transform;
+}
+
+.animate-verse-fade {
+  animation: verse-fade 420ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* Gentle studio pattern for desktop presentation backdrop */
+.studio-backdrop {
+  background-color: #e8efec;
+  background-image:
+    radial-gradient(circle at 20% 18%, rgba(20, 108, 83, 0.08), transparent 46%),
+    radial-gradient(circle at 82% 80%, rgba(196, 154, 58, 0.08), transparent 44%),
+    linear-gradient(135deg, rgba(255, 255, 255, 0.5) 0%, rgba(232, 239, 236, 0.9) 100%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-ripple-ring,
+  .animate-sheet-up,
+  .animate-soft-pop,
+  .animate-slow-drift,
+  .animate-verse-fade {
+    animation: none;
+  }
+  * {
+    transition-duration: 0.01ms !important;
+  }
+}
+
+input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 9999px;
+  background: #0d4f3c;
+  border: 2px solid #ffffff;
+  box-shadow: 0 1px 4px rgba(13, 79, 60, 0.35);
+  cursor: pointer;
+}
+
+input[type="range"]::-moz-range-thumb {
+  width: 12px;
+  height: 12px;
+  border-radius: 9999px;
+  background: #0d4f3c;
+  border: 2px solid #ffffff;
+  box-shadow: 0 1px 4px rgba(13, 79, 60, 0.35);
+  cursor: pointer;
+}
+
+/* ──────────────────────────────────────────────────────────────
+   Calm Night Mode (الوضع الليلي):
+   Deep charcoal-navy surfaces with warm off-white & soft gold ink
+   ────────────────────────────────────────────────────────────── */
+[data-theme="dark"] {
+  color-scheme: dark;
+  background-color: #091015;
+  color: #f1ede4;
+}
+
+[data-theme="dark"].studio-backdrop {
+  background-color: #091015;
+  background-image:
+    radial-gradient(circle at 20% 18%, rgba(20, 108, 83, 0.14), transparent 46%),
+    radial-gradient(circle at 82% 80%, rgba(196, 154, 58, 0.11), transparent 44%),
+    linear-gradient(135deg, #0b1319 0%, #0e1820 100%);
+}
+
+/* Smooth transition between Day & Night modes */
+[data-theme="dark"] .app-shell,
+.app-shell {
+  transition: background-color 220ms ease, color 220ms ease;
+}
+
+/* Base canvas & modal sheets */
+[data-theme="dark"] .app-shell,
+[data-theme="dark"] .bg-\[\#f5f8f6\],
+[data-theme="dark"] .bg-\[\#f8fbf9\],
+[data-theme="dark"] .bg-\[\#f9fcfa\] {
+  background-color: #0e161d !important;
+  color: #f1ede4;
+}
+
+/* Primary elevated cards & bottom nav */
+[data-theme="dark"] .bg-white:not(.keep-light),
+[data-theme="dark"] .bg-white\/95 {
+  background-color: #16222b !important;
+}
+
+[data-theme="dark"] .bg-white\/95 {
+  background-color: rgba(18, 28, 36, 0.94) !important;
+}
+
+/* Secondary calm tinted surfaces */
+[data-theme="dark"] .bg-\[\#f3f8f6\],
+[data-theme="dark"] .bg-\[\#f3f7f5\],
+[data-theme="dark"] .bg-\[\#f2f6f4\],
+[data-theme="dark"] .bg-\[\#f4f8f6\],
+[data-theme="dark"] .bg-\[\#f1f6f4\],
+[data-theme="dark"] .bg-\[\#f1f6f3\],
+[data-theme="dark"] .bg-\[\#f6faf8\],
+[data-theme="dark"] .bg-\[\#f7faf8\],
+[data-theme="dark"] .bg-\[\#fafcf9\],
+[data-theme="dark"] .bg-\[\#eef3f0\],
+[data-theme="dark"] .bg-\[\#f0f4f2\] {
+  background-color: #1d2c36 !important;
+}
+
+[data-theme="dark"] .bg-\[\#e9f0ed\],
+[data-theme="dark"] .bg-\[\#edf3f0\],
+[data-theme="dark"] .bg-\[\#edf4f1\],
+[data-theme="dark"] .bg-\[\#e9f3ef\],
+[data-theme="dark"] .bg-\[\#eef6f2\],
+[data-theme="dark"] .bg-\[\#eaf5f0\],
+[data-theme="dark"] .bg-\[\#e6f5ee\] {
+  background-color: #18302d !important;
+}
+
+/* Warm gold-wash surfaces in night mode */
+[data-theme="dark"] .bg-\[\#faf4e4\],
+[data-theme="dark"] .bg-\[\#fcf9f0\],
+[data-theme="dark"] .bg-\[\#fef5db\],
+[data-theme="dark"] .bg-\[\#f3e6c2\] {
+  background-color: #282419 !important;
+}
+
+[data-theme="dark"] .bg-\[\#fdeceb\] {
+  background-color: #342021 !important;
+}
+
+/* Subtle hover surfaces */
+[data-theme="dark"] .hover\:bg-\[\#eef6f2\]:hover,
+[data-theme="dark"] .hover\:bg-\[\#eef4f1\]:hover,
+[data-theme="dark"] .hover\:bg-\[\#edf4f1\]:hover,
+[data-theme="dark"] .hover\:bg-\[\#e8f2ed\]:hover,
+[data-theme="dark"] .hover\:bg-\[\#e5eeea\]:hover,
+[data-theme="dark"] .hover\:bg-\[\#e4ece8\]:hover,
+[data-theme="dark"] .hover\:bg-\[\#e1ece7\]:hover,
+[data-theme="dark"] .hover\:bg-\[\#d6ebe2\]:hover,
+[data-theme="dark"] .hover\:bg-\[\#d5ebe2\]:hover,
+[data-theme="dark"] .hover\:bg-\[\#f2f6f4\]:hover,
+[data-theme="dark"] .hover\:bg-\[\#f6faf8\]:hover {
+  background-color: #233744 !important;
+}
+
+[data-theme="dark"] .hover\:bg-\[\#f3e7c4\]:hover,
+[data-theme="dark"] .hover\:bg-\[\#f2e5bf\]:hover,
+[data-theme="dark"] .hover\:bg-\[\#f2e7c8\]:hover,
+[data-theme="dark"] .hover\:bg-\[\#f6edd2\]:hover {
+  background-color: #352f20 !important;
+}
+
+/* Warm off-white & gold typography */
+[data-theme="dark"] .text-\[\#172621\],
+[data-theme="dark"] .text-\[\#283c35\],
+[data-theme="dark"] .text-\[\#1f2e29\] {
+  color: #f1ede4 !important;
+}
+
+[data-theme="dark"] .text-\[\#0d4f3c\]:not(.keep-light-ink) {
+  color: #ead08b !important;
+}
+
+[data-theme="dark"] .text-\[\#146c53\]:not(.keep-light-ink) {
+  color: #6bc6a8 !important;
+}
+
+[data-theme="dark"] .text-\[\#394f47\],
+[data-theme="dark"] .text-\[\#3f574f\],
+[data-theme="dark"] .text-\[\#415950\],
+[data-theme="dark"] .text-\[\#475e56\] {
+  color: #d3cdc2 !important;
+}
+
+[data-theme="dark"] .text-\[\#566b63\],
+[data-theme="dark"] .text-\[\#6a7f77\],
+[data-theme="dark"] .text-\[\#6d827a\],
+[data-theme="dark"] .text-\[\#788c84\],
+[data-theme="dark"] .text-\[\#7a8b84\],
+[data-theme="dark"] .text-\[\#8ea19a\] {
+  color: #a5b0ac !important;
+}
+
+[data-theme="dark"] .text-\[\#8c6a1c\],
+[data-theme="dark"] .text-\[\#7d5d14\],
+[data-theme="dark"] .text-\[\#705315\],
+[data-theme="dark"] .text-\[\#5e4714\],
+[data-theme="dark"] .text-\[\#7c652f\],
+[data-theme="dark"] .text-\[\#b08624\],
+[data-theme="dark"] .text-\[\#8f6208\] {
+  color: #ebd088 !important;
+}
+
+[data-theme="dark"] .text-\[\#0c5d41\] {
+  color: #82dcb9 !important;
+}
+
+[data-theme="dark"] .text-\[\#a02c22\],
+[data-theme="dark"] .text-\[\#8d241b\] {
+  color: #f39a92 !important;
+}
+
+/* Keep light ink readable on bright filled buttons */
+[data-theme="dark"] .bg-\[\#146c53\],
+[data-theme="dark"] .bg-\[\#146c53\] * {
+  color: #ffffff;
+}
+
+[data-theme="dark"] .bg-white.keep-light,
+[data-theme="dark"] .bg-white.keep-light * {
+  background-color: #f1ede4 !important;
+  color: #0d4f3c !important;
+}
+
+/* Subtle night hairlines & rings */
+[data-theme="dark"] .border-\[\#e2ebe7\],
+[data-theme="dark"] .border-\[\#eef3f0\],
+[data-theme="dark"] .border-\[\#f0f4f2\],
+[data-theme="dark"] .border-\[\#d6e2dc\],
+[data-theme="dark"] .border-\[\#e1ebe6\],
+[data-theme="dark"] .divide-\[\#f0f4f2\] > :not(:last-child) {
+  border-color: #253642 !important;
+}
+
+[data-theme="dark"] .ring-\[\#e2ebe7\],
+[data-theme="dark"] .ring-\[\#e3ece8\],
+[data-theme="dark"] .ring-\[\#e4ede8\],
+[data-theme="dark"] .ring-\[\#b8dfd0\],
+[data-theme="dark"] .ring-\[\#a7dfc4\] {
+  --tw-ring-color: #283c49 !important;
+}
+
+[data-theme="dark"] .ring-\[\#e6d5a3\],
+[data-theme="dark"] .ring-\[\#eadcb6\],
+[data-theme="dark"] .ring-\[\#e2d1a0\],
+[data-theme="dark"] .ring-\[\#ecd28a\] {
+  --tw-ring-color: #4f442a !important;
+}
+
+[data-theme="dark"] .ring-\[\#f2c1bc\] {
+  --tw-ring-color: #5c2f2d !important;
+}
+
+/* Inputs & selects in night mode */
+[data-theme="dark"] input[type="search"],
+[data-theme="dark"] input[type="text"],
+[data-theme="dark"] input[type="number"],
+[data-theme="dark"] select,
+[data-theme="dark"] textarea {
+  background-color: #16232c !important;
+  color: #f1ede4 !important;
+  border-color: #2b3f4c !important;
+}
+
+[data-theme="dark"] input::placeholder,
+[data-theme="dark"] textarea::placeholder {
+  color: #84969e !important;
+}
+
+/* Soft gold thumb on sliders in night mode */
+[data-theme="dark"] input[type="range"]::-webkit-slider-thumb {
+  background: #e4c678;
+  border-color: #16222b;
+}
+
+[data-theme="dark"] input[type="range"]::-moz-range-thumb {
+  background: #e4c678;
+  border-color: #16222b;
+}
+
+/* Mushaf paper & Tajweed rule colors in Night Mode */
+[data-theme="dark"] .bg-\[\#fffdf7\],
+[data-theme="dark"] .bg-\[\#fcf7ea\],
+[data-theme="dark"] .bg-\[\#f8f5ec\],
+[data-theme="dark"] .bg-\[\#f8f2e2\],
+[data-theme="dark"] .bg-\[\#f6ebd0\],
+[data-theme="dark"] .bg-\[\#f7ebd0\],
+[data-theme="dark"] .bg-\[\#faf4e4\]\/70 {
+  background-color: #1a242b !important;
+}
+
+[data-theme="dark"] .tajweed-idgham,
+[data-theme="dark"] .tajweed-ghunnah {
+  color: #6ee7a0 !important;
+}
+
+[data-theme="dark"] .tajweed-idgham-no-ghunnah {
+  color: #5eead4 !important;
+}
+
+[data-theme="dark"] .tajweed-iqlab {
+  color: #c4b5fd !important;
+}
+
+[data-theme="dark"] .tajweed-izhar {
+  color: #67e8f9 !important;
+}
+
+[data-theme="dark"] .tajweed-ikhfa {
+  color: #fbbf24 !important;
+}
+
+[data-theme="dark"] .tajweed-qalqalah {
+  color: #7cb5ff !important;
+}
+
+[data-theme="dark"] .tajweed-madd {
+  color: #f472b6 !important;
+}
+
+/* Mutashabihat word difference highlight & Teacher Mushaf accents in Night Mode */
+[data-theme="dark"] .text-\[\#b42318\] {
+  color: #fca5a5 !important;
+}
+
+[data-theme="dark"] .bg-\[\#b42318\] {
+  background-color: #f87171 !important;
+}
+
+[data-theme="dark"] .hover\:bg-\[\#fbdad8\]:hover {
+  background-color: #462627 !important;
+}
+
+[data-theme="dark"] .ring-\[\#c9e1d6\],
+[data-theme="dark"] .ring-\[\#c7e0d5\],
+[data-theme="dark"] .ring-\[\#dce6e1\],
+[data-theme="dark"] .ring-\[\#dbe7e1\],
+[data-theme="dark"] .ring-\[\#dfebe5\],
+[data-theme="dark"] .ring-\[\#e6ede9\] {
+  --tw-ring-color: #2c4340 !important;
+}
+
+[data-theme="dark"] .ring-\[\#e6d6aa\],
+[data-theme="dark"] .ring-\[\#e8dfca\],
+[data-theme="dark"] .ring-\[\#e8dcc0\] {
+  --tw-ring-color: #4f442a !important;
+}
+
+[data-theme="dark"] .border-\[\#e8dec3\],
+[data-theme="dark"] .border-\[\#e7dac0\],
+[data-theme="dark"] .border-\[\#e5d6b1\],
+[data-theme="dark"] .border-\[\#efe6d0\] {
+  border-color: #3d3524 !important;
+}
+
+[data-theme="dark"] .hover\:bg-\[\#dfeee7\]:hover {
+  background-color: #213e38 !important;
+}
+
+[data-theme="dark"] .bg-\[\#edf5f2\] {
+  background-color: #18302d !important;
+}
+
+[data-theme="dark"] .bg-\[\#fff9f8\] {
+  background-color: #2a1d1f !important;
+}
+
+/* ──────────────────────────────────────────────────────────────
+   Split-Flap Flip Clock Animations & 3D Perspective
+   ────────────────────────────────────────────────────────────── */
+.flip-stage {
+  perspective: 900px;
+}
+
+@keyframes flip-top-fall {
+  0% {
+    transform: rotateX(0deg);
+    filter: brightness(1);
+  }
+  100% {
+    transform: rotateX(-90deg);
+    filter: brightness(0.75);
+  }
+}
+
+@keyframes flip-bottom-rise {
+  0% {
+    transform: rotateX(90deg);
+    filter: brightness(0.78);
+  }
+  100% {
+    transform: rotateX(0deg);
+    filter: brightness(1);
+  }
+}
+
+.animate-flip-top {
+  transform-origin: bottom center;
+  animation: flip-top-fall 280ms cubic-bezier(0.37, 0.01, 0.94, 0.35) forwards;
+  backface-visibility: hidden;
+}
+
+.animate-flip-bottom {
+  transform-origin: top center;
+  animation: flip-bottom-rise 280ms cubic-bezier(0.15, 0.45, 0.28, 1) 240ms both;
+  backface-visibility: hidden;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-flip-top,
+  .animate-flip-bottom {
+    animation: none;
+  }
+}
+

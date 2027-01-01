@@ -1,0 +1,6 @@
+{
+  "name": "سكينة",
+  "description": "تطبيق إسلامي عصري وهادئ لمواقيت الصلاة، أوراد اليوم التفاعلية، السبحة الإلكترونية، المصحف والتفسير، والمكتبة النبوية.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
