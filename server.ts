@@ -26,6 +26,12 @@ function loadApiKeyPool(): string[] {
     }
   }
 
+  if (process.env.VITE_GEMINI_API_KEYS) {
+    for (const part of process.env.VITE_GEMINI_API_KEYS.split(/[\r\n,;]+/)) {
+      candidates.push(part.trim());
+    }
+  }
+
   if (process.env.GEMINI_API_KEY) {
     candidates.push(process.env.GEMINI_API_KEY.trim());
   }

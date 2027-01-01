@@ -19,7 +19,7 @@ import {
 } from 'lucide-react';
 import {
   auth,
-  signInWithGoogleForStudy,
+  signInAnonymouslyForStudy,
   signOutFromStudy,
 } from '../lib/firebase';
 import {
@@ -154,7 +154,7 @@ export function StudySocialRoomsTab({
 
   // Subscribe to cloud Following list & Incoming Room Invites
   useEffect(() => {
-    if (!authReady || !firebaseUser?.emailVerified) return;
+    if (!authReady || !firebaseUser) return;
     const unsubFriends = subscribeFollowingCloud(firebaseUser.uid, (list) => {
       setFriends(list);
       saveLocalFriends(list);
@@ -166,7 +166,7 @@ export function StudySocialRoomsTab({
       unsubFriends();
       unsubInvites();
     };
-  }, [authReady, firebaseUser?.uid, firebaseUser?.emailVerified]);
+  }, [authReady, firebaseUser?.uid]);
 
   // Subscribe to active room live members
   useEffect(() => {
@@ -177,10 +177,10 @@ export function StudySocialRoomsTab({
   const handleSignIn = async () => {
     setSigningIn(true);
     try {
-      await signInWithGoogleForStudy();
-      onNotify('تم تفعيل المزامنة السحابية بين الهواتف');
+      await signInAnonymouslyForStudy();
+      onNotify('تم تسجيل الدخول الفوري السحابي بنجاح!');
     } catch {
-      onNotify('تعذر تسجيل الدخول بجوجل حالياً — يمكنك الاستمرار بالوضع المحلي');
+      onNotify('تعذر الاتصال بالخحاب سحابياً — تم تفعيل الوضع المحلي');
     } finally {
       setSigningIn(false);
     }

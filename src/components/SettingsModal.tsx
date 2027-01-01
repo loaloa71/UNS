@@ -54,6 +54,9 @@ import {
 } from '../utils/capacitorNotifications';
 import { AdhanArchiveSearchPanel } from './AdhanArchiveSearchPanel';
 import { stopCustomAdhanAudio } from '../utils/adhanArchiveService';
+import { reverseGeocodeCoordinates } from '../utils/reverseGeocode';
+import { checkForLiveUpdates } from '../utils/otaUpdateService';
+import { AppUpdatesSection } from './AppUpdatesSection';
 
 interface SettingsModalProps {
   open: boolean;
@@ -157,6 +160,7 @@ export function SettingsModal({
   const [previewingId, setPreviewingId] = useState<string | null>(null);
   const [customPreviewId, setCustomPreviewId] = useState<string | null>(null);
   const [widgetPreviewOpen, setWidgetPreviewOpen] = useState(true);
+  const [otaChecking, setOtaChecking] = useState(false);
   const [permStatus, setPermStatus] =
     useState<AndroidAdhanPermissionStatus | null>(null);
   const [requestingPerms, setRequestingPerms] = useState(false);
@@ -220,6 +224,17 @@ export function SettingsModal({
         const nearestId = findNearestCityId(lat, lng);
         onSelectCity(nearestId);
         const coordsText = `${lat.toFixed(2)}, ${lng.toFixed(2)}`;
+
+        let reverseName = '';
+        try {
+          const rev = await reverseGeocodeCoordinates(lat, lng);
+          if (rev?.cityName) {
+            reverseName = rev.displayName;
+          }
+        } catch {
+          // ignore
+        }
+
         try {
           const cache = await fetchAndCacheAladhanMonthlySchedule({
             latitude: lat,
@@ -227,17 +242,19 @@ export function SettingsModal({
             calcMethodId,
           });
           onAladhanSynced?.(cache);
+          const finalCity = reverseName || cache.cityLabel;
           setLocationHint(
-            `تم تحديث مواقيت الشهر من Aladhan لمدينة ${cache.cityLabel} وحفظها بدون إنترنت (${coordsText})`
+            `تم تحديث مواقيت الشهر من Aladhan لـ «${finalCity}» وحفظها أوفلاين (${coordsText})`
           );
-          onNotify('تم حفظ جدول مواقيت الصلاة محلياً للعمل بدون نت');
+          onNotify(`تم تحديد الموقع بدقة: ${finalCity}`);
         } catch {
+          const finalCity = reverseName || 'الموقع الحالي';
           setLocationHint(
             language === 'ar'
-              ? `تم ضبط أقرب مدينة محلياً (${coordsText}) — يعمل بالحساب الفلكي بدون نت`
-              : `Matched nearest city (${coordsText})`
+              ? `تم ضبط المواقيت لـ «${finalCity}» (${coordsText}) — يعمل بدون إنترنت`
+              : `Matched location (${coordsText})`
           );
-          onNotify(t.savedLabel);
+          onNotify(`تم ضبط الموقع: ${finalCity}`);
         } finally {
           setLocating(false);
         }
@@ -250,7 +267,7 @@ export function SettingsModal({
             : 'Location permission declined. You can pick a city on the Prayer Card.'
         );
       },
-      { timeout: 8000 }
+      { timeout: 10000, enableHighAccuracy: true }
     );
   };
 
@@ -638,6 +655,43 @@ export function SettingsModal({
                 />
               </div>
             )}
+          </section>
+
+          {/* 0d. App Updates Section (قسّم التحديثات الجديد) */}
+          <AppUpdatesSection onNotify={onNotify} />
+
+          {/* 0c. Live OTA Updates (التحديث الفوري عن بُعد) */}
+          <section className="rounded-2xl bg-white p-3.5 shadow-sm">
+            <div className="flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <div className="flex items-center gap-2 text-xs font-bold text-[#0d4f3c]">
+                  <Smartphone className="h-4 w-4 shrink-0 text-[#146c53]" aria-hidden="true" />
+                  <span>التحديث الفوري عن بُعد (Live OTA)</span>
+                </div>
+                <p className="mt-0.5 text-[11px] text-[#5e736b]">
+                  تحقق من وجود تحديثات برمجية سحابية وتنزيلها تلقائياً دون إعادة تثبيت ملف الـ APK.
+                </p>
+              </div>
+              <button
+                type="button"
+                disabled={otaChecking}
+                onClick={async () => {
+                  setOtaChecking(true);
+                  try {
+                    await checkForLiveUpdates((msg) => onNotify(msg));
+                  } finally {
+                    setOtaChecking(false);
+                  }
+                }}
+                className="flex h-10 shrink-0 items-center gap-1.5 rounded-xl bg-[#0d4f3c] px-3.5 text-xs font-bold text-white transition-colors hover:bg-[#146c53] disabled:opacity-60"
+              >
+                {otaChecking ? (
+                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                ) : (
+                  <span>التحقق من التحديثات</span>
+                )}
+              </button>
+            </div>
           </section>
 
           {/* 1. Language Switcher */}

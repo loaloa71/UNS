@@ -2,6 +2,7 @@ import { initializeApp } from 'firebase/app';
 import {
   getAuth,
   GoogleAuthProvider,
+  signInAnonymously,
   signInWithPopup,
   signOut,
 } from 'firebase/auth';
@@ -122,8 +123,9 @@ async function testConnection(retried = false) {
 
 void testConnection();
 
-export async function signInWithGoogleForStudy() {
-  return await signInWithPopup(auth, googleProvider);
+export async function signInAnonymouslyForStudy(): Promise<string> {
+  const cred = await signInAnonymously(auth);
+  return cred.user.uid;
 }
 
 export async function signOutFromStudy() {
