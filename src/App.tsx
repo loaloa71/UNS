@@ -29,6 +29,10 @@ import {
   ForgottenSunnahItem,
   MUEZZIN_VOICES,
 } from './data/sunnahAndReligion';
+import {
+  getSelectedMuezzin,
+  MUEZZIN_VOICES as GLOBAL_MUEZZIN_VOICES,
+} from './data/muezzinAudioData';
 import { getCustomAdhanMeta, isCustomAdhanId } from './utils/adhanArchiveService';
 import { SeerahEpisode, SeerahSeries } from './data/seerahData';
 import { TajweedMediaLesson } from './data/tajweedData';
@@ -1425,8 +1429,12 @@ export default function App() {
             setShowTranslationsByDefault((v) => !v)
           }
           muezzinId={muezzinId}
-          onSelectMuezzin={(id) => {
+          onSelectMuezzin={(id, selectedName) => {
             setMuezzinId(id);
+            if (selectedName) {
+              showToast({ message: `تم اختيار صوت ${selectedName}` });
+              return;
+            }
             if (isCustomAdhanId(id)) {
               const meta = getCustomAdhanMeta(id);
               showToast({
@@ -1434,7 +1442,14 @@ export default function App() {
               });
               return;
             }
-            const found = MUEZZIN_VOICES.find((v) => v.id === id);
+            const saved = getSelectedMuezzin();
+            if (saved && saved.id === id) {
+              showToast({ message: `تم اختيار صوت ${saved.name}` });
+              return;
+            }
+            const found =
+              GLOBAL_MUEZZIN_VOICES.find((v) => v.id === id) ||
+              MUEZZIN_VOICES.find((v) => v.id === id);
             if (found) {
               showToast({ message: `تم اختيار صوت ${found.name}` });
             }

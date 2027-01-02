@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   AlertCircle,
   Bell,
@@ -15,6 +15,7 @@ import {
   Loader2,
   Lock,
   MapPin,
+  Search,
   ShieldCheck,
   Smartphone,
   Square,
@@ -39,8 +40,14 @@ import {
   UI_STRINGS,
 } from '../data/i18n';
 import {
-  MUEZZIN_VOICES,
+  fetchGlobalAdhanRepo,
+  getCachedGlobalAdhanRepo,
+  matchFeaturedVoicesWithRepo,
+  PlayableAdhanInput,
   playMuezzinAudioStream,
+  RepoAdhanItem,
+  saveSelectedMuezzin,
+  searchGlobalAdhans,
   stopMuezzinAudioStream,
 } from '../data/muezzinAudioData';
 import {
@@ -70,7 +77,7 @@ interface SettingsModalProps {
   showTranslationsByDefault: boolean;
   onToggleShowTranslations: () => void;
   muezzinId: string;
-  onSelectMuezzin: (id: string) => void;
+  onSelectMuezzin: (id: string, name?: string, audioUrl?: string) => void;
   onNotify: (msg: string) => void;
   phrases: TasbihPhrase[];
   selectedPhraseId: string;
@@ -157,12 +164,30 @@ export function SettingsModal({
   const [locationHint, setLocationHint] = useState<string>('');
   const [previewingId, setPreviewingId] = useState<string | null>(null);
   const [streamLoadingId, setStreamLoadingId] = useState<string | null>(null);
+  const [previewError, setPreviewError] = useState<string | null>(null);
+  const [repoItems, setRepoItems] = useState<RepoAdhanItem[]>(() =>
+    getCachedGlobalAdhanRepo()
+  );
+  const [loadingRepo, setLoadingRepo] = useState(false);
+  const [muezzinSearch, setMuezzinSearch] = useState('');
   const [customPreviewId, setCustomPreviewId] = useState<string | null>(null);
   const [widgetPreviewOpen, setWidgetPreviewOpen] = useState(true);
   const [otaChecking, setOtaChecking] = useState(false);
   const [permStatus, setPermStatus] =
     useState<AndroidAdhanPermissionStatus | null>(null);
   const [requestingPerms, setRequestingPerms] = useState(false);
+
+  const featuredVoices = useMemo(
+    () => matchFeaturedVoicesWithRepo(repoItems),
+    [repoItems]
+  );
+
+  const isSearchingMuezzin = muezzinSearch.trim().length > 0;
+
+  const filteredRepoItems = useMemo(
+    () => (isSearchingMuezzin ? searchGlobalAdhans(repoItems, muezzinSearch) : []),
+    [isSearchingMuezzin, repoItems, muezzinSearch]
+  );
 
   useEffect(() => {
     if (!open) return;
@@ -174,6 +199,31 @@ export function SettingsModal({
       active = false;
     };
   }, [open, muezzinId]);
+
+  useEffect(() => {
+    if (!open) return;
+    let active = true;
+    const cached = getCachedGlobalAdhanRepo();
+    if (cached.length > 0 && repoItems.length === 0) {
+      setRepoItems(cached);
+    }
+    if (cached.length === 0) {
+      setLoadingRepo(true);
+    }
+    void fetchGlobalAdhanRepo(false)
+      .then((items) => {
+        if (active && items.length > 0) {
+          setRepoItems(items);
+        }
+      })
+      .finally(() => {
+        if (active) setLoadingRepo(false);
+      });
+    return () => {
+      active = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
 
   if (!open) return null;
 
@@ -199,6 +249,7 @@ export function SettingsModal({
     stopMuezzinAudioStream();
     setPreviewingId(null);
     setStreamLoadingId(null);
+    setPreviewError(null);
     onClose();
   };
 
@@ -269,18 +320,25 @@ export function SettingsModal({
     );
   };
 
-  const handlePreviewVoice = (voice: (typeof MUEZZIN_VOICES)[number]) => {
-    if (previewingId === voice.id) {
+  const handleSelectVoiceItem = (id: string, name: string, audioUrl: string) => {
+    saveSelectedMuezzin({ id, name, audioUrl });
+    onSelectMuezzin(id, name, audioUrl);
+  };
+
+  const handlePreviewAudio = (input: PlayableAdhanInput) => {
+    setPreviewError(null);
+    if (previewingId === input.id || streamLoadingId === input.id) {
       stopMuezzinAudioStream();
       setPreviewingId(null);
       setStreamLoadingId(null);
       return;
     }
-    setStreamLoadingId(voice.id);
-    playMuezzinAudioStream(voice, {
+    setPreviewingId(null);
+    setStreamLoadingId(input.id);
+    void playMuezzinAudioStream(input, {
       onPlaying: () => {
         setStreamLoadingId(null);
-        setPreviewingId(voice.id);
+        setPreviewingId(input.id);
       },
       onEnded: () => {
         setStreamLoadingId(null);
@@ -289,6 +347,7 @@ export function SettingsModal({
       onError: (errMsg) => {
         setStreamLoadingId(null);
         setPreviewingId(null);
+        setPreviewError(errMsg);
         onNotify(errMsg);
       },
     });
@@ -738,97 +797,322 @@ export function SettingsModal({
 
           {/* 2. Adhan & Muezzin Voices */}
           <section className="rounded-2xl bg-white p-3.5 shadow-sm">
-            <div className="flex items-center gap-2 text-xs font-bold text-[#0d4f3c]">
-              <Volume2 className="h-4 w-4 text-[#146c53]" aria-hidden="true" />
-              <span>
-                {language === 'en'
-                  ? 'Adhan & Muezzin Voices'
-                  : language === 'fr'
-                    ? 'Voix de l’Adhan'
-                    : language === 'ur'
-                      ? 'اذان اور مؤذن کی آواز'
-                      : 'إعدادات الأذان وأصوات المؤذنين'}
-              </span>
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 text-xs font-bold text-[#0d4f3c]">
+                <Volume2 className="h-4 w-4 text-[#146c53]" aria-hidden="true" />
+                <span>
+                  {language === 'en'
+                    ? 'Adhan & Muezzin Voices'
+                    : language === 'fr'
+                      ? 'Voix de l’Adhan'
+                      : language === 'ur'
+                        ? 'اذان اور مؤذن کی آواز'
+                        : 'إعدادات الأذان وأصوات المؤذنين'}
+                </span>
+              </div>
+              {loadingRepo ? (
+                <span className="inline-flex items-center gap-1 text-[10px] font-medium text-[#5e736b]">
+                  <Loader2 className="h-3 w-3 animate-spin text-[#146c53]" aria-hidden="true" />
+                  <span>جارٍ التحميل...</span>
+                </span>
+              ) : repoItems.length > 0 ? (
+                <span className="text-[10px] font-bold text-[#146c53] tabular-nums">
+                  {repoItems.length}+ تسجيل عالمي
+                </span>
+              ) : null}
             </div>
             {language === 'ar' && (
               <p className="mt-1 text-[10.5px] leading-relaxed text-[#5e736b]">
-                يُربط الصوت المختار تلقائياً بقناة إشعارات الأذان المجدولة حتى في الخلفية ووضع السكون.
+                اختر من أشهر 16 مؤذناً أو ابحث في المكتبة العالمية الكاملة (أكثر من 220 تسجيل أذان عالي الجودة).
               </p>
             )}
 
-            <ul className="mt-2.5 divide-y divide-[#f0f4f2]">
-              {MUEZZIN_VOICES.map((voice) => {
-                const selected = voice.id === muezzinId;
-                const playing = previewingId === voice.id;
-                return (
-                  <li
-                    key={voice.id}
-                    className="flex items-center justify-between gap-2 py-2.5 first:pt-1 last:pb-0"
+            {/* Instant Bilingual Global Adhan Search */}
+            <div className="mt-2.5">
+              <div className="relative flex items-center">
+                <Search
+                  className="pointer-events-none absolute right-3 h-3.5 w-3.5 text-[#6a7f77]"
+                  aria-hidden="true"
+                />
+                <input
+                  type="text"
+                  value={muezzinSearch}
+                  onChange={(e) => {
+                    setMuezzinSearch(e.target.value);
+                    setPreviewError(null);
+                  }}
+                  placeholder="ابحث عن أي مؤذن أو مسجد في العالم (أكثر من 220 مؤذن)..."
+                  dir="auto"
+                  className="h-10 w-full rounded-xl border border-[#d6e2dc] bg-[#f7faf8] pl-8 pr-9 text-xs text-[#172621] placeholder:text-[#7c9088] focus:border-[#146c53] focus:bg-white focus:outline-none"
+                />
+                {muezzinSearch && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMuezzinSearch('');
+                      setPreviewError(null);
+                    }}
+                    aria-label="مسح البحث"
+                    className="absolute left-2 flex h-6 w-6 items-center justify-center rounded-lg text-[#6a7f77] hover:bg-[#e7efeb] hover:text-[#0d4f3c]"
                   >
-                    <button
-                      type="button"
-                      onClick={() => onSelectMuezzin(voice.id)}
-                      className="flex min-w-0 flex-1 items-center gap-2.5 text-right"
-                    >
-                      <span
-                        className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border transition-colors ${
-                          selected
-                            ? 'border-[#146c53] bg-[#146c53] text-white'
-                            : 'border-[#c8d5cf]'
+                    <X className="h-3.5 w-3.5" aria-hidden="true" />
+                  </button>
+                )}
+              </div>
+
+              {/* Quick filter chips */}
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                {['المنشاوي', 'السديس', 'المعيقلي', 'الحصري', 'الحرم المكي', 'فجر'].map(
+                  (chip) => {
+                    const active = muezzinSearch.trim() === chip;
+                    return (
+                      <button
+                        key={chip}
+                        type="button"
+                        onClick={() => {
+                          setMuezzinSearch(active ? '' : chip);
+                          setPreviewError(null);
+                        }}
+                        className={`rounded-lg px-2.5 py-1 text-[10.5px] font-semibold transition-colors ${
+                          active
+                            ? 'bg-[#146c53] text-white'
+                            : 'bg-[#eef5f2] text-[#0d4f3c] hover:bg-[#d8ebe3]'
                         }`}
                       >
-                        {selected && <Check className="h-3 w-3" aria-hidden="true" />}
-                      </span>
-                      <div className="min-w-0 text-start">
-                        <p
-                          className={`truncate text-xs ${
+                        {chip}
+                      </button>
+                    );
+                  }
+                )}
+              </div>
+            </div>
+
+            {previewError && (
+              <div
+                role="alert"
+                className="mt-2.5 flex items-center gap-2 rounded-xl bg-[#fdeceb] px-3 py-2 text-[11px] font-medium text-[#8d241b]"
+              >
+                <AlertCircle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span>{previewError}</span>
+              </div>
+            )}
+
+            {/* Result List: Featured 16 when empty, or Full 224+ Search Results when typing */}
+            {isSearchingMuezzin ? (
+              <div className="mt-2.5">
+                <div className="mb-1.5 flex items-center justify-between text-[10.5px] text-[#5e736b]">
+                  <span>
+                    نتائج البحث في المكتبة العالمية ({filteredRepoItems.length})
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setMuezzinSearch('')}
+                    className="font-semibold text-[#146c53] hover:underline"
+                  >
+                    عرض القائمة المميزة
+                  </button>
+                </div>
+
+                {loadingRepo && repoItems.length === 0 ? (
+                  <div className="flex items-center justify-center gap-2 py-6 text-xs text-[#5e736b]">
+                    <Loader2 className="h-4 w-4 animate-spin text-[#146c53]" aria-hidden="true" />
+                    <span>جارٍ جلب مكتبة المؤذنين العالمية...</span>
+                  </div>
+                ) : filteredRepoItems.length === 0 ? (
+                  <div className="rounded-xl bg-[#f4f8f6] px-3 py-5 text-center text-[11.5px] text-[#5e736b]">
+                    <p className="font-semibold text-[#172621]">
+                      {repoItems.length === 0
+                        ? 'تعذر تحميل المكتبة العالمية حالياً. تحقق من اتصال الإنترنت.'
+                        : `لا توجد نتائج مطابقة لـ «${muezzinSearch.trim()}»`}
+                    </p>
+                    {repoItems.length === 0 && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setLoadingRepo(true);
+                          void fetchGlobalAdhanRepo(true)
+                            .then((items) => setRepoItems(items))
+                            .finally(() => setLoadingRepo(false));
+                        }}
+                        className="mt-2 rounded-lg bg-[#146c53] px-3 py-1.5 text-[11px] font-bold text-white"
+                      >
+                        إعادة المحاولة
+                      </button>
+                    )}
+                  </div>
+                ) : (
+                  <ul className="max-h-72 divide-y divide-[#f0f4f2] overflow-y-auto pl-1">
+                    {filteredRepoItems.map((item) => {
+                      const selected = item.id === muezzinId;
+                      const playing = previewingId === item.id;
+                      const loading = streamLoadingId === item.id;
+                      return (
+                        <li
+                          key={item.id}
+                          className="flex items-center justify-between gap-2 py-2.5 first:pt-1 last:pb-0"
+                        >
+                          <button
+                            type="button"
+                            onClick={() =>
+                              handleSelectVoiceItem(item.id, item.name, item.audioUrl)
+                            }
+                            className="flex min-w-0 flex-1 items-center gap-2.5 text-right"
+                          >
+                            <span
+                              className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border transition-colors ${
+                                selected
+                                  ? 'border-[#146c53] bg-[#146c53] text-white'
+                                  : 'border-[#c8d5cf]'
+                              }`}
+                            >
+                              {selected && <Check className="h-3 w-3" aria-hidden="true" />}
+                            </span>
+                            <div className="min-w-0 text-start">
+                              <p
+                                dir="auto"
+                                className={`truncate text-xs ${
+                                  selected
+                                    ? 'font-bold text-[#0d4f3c]'
+                                    : 'font-semibold text-[#172621]'
+                                }`}
+                              >
+                                {item.name}
+                              </p>
+                              <p className="truncate text-[10px] text-[#6a7f77]">
+                                تسجيل MP3 مباشر · المكتبة العالمية
+                              </p>
+                            </div>
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() =>
+                              handlePreviewAudio({
+                                id: item.id,
+                                audioUrl: item.audioUrl,
+                                allowArchiveFallback: false,
+                              })
+                            }
+                            aria-label={
+                              playing ? 'إيقاف المعاينة' : `تجربة صوت ${item.name}`
+                            }
+                            className={`flex min-h-[32px] shrink-0 items-center gap-1 rounded-lg px-2.5 text-[11px] font-semibold transition-colors ${
+                              playing
+                                ? 'bg-[#c49a3a] text-white'
+                                : 'bg-[#e9f3ef] text-[#0d4f3c] hover:bg-[#d6ebe2]'
+                            }`}
+                          >
+                            {loading ? (
+                              <>
+                                <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                                <span>تحميل</span>
+                              </>
+                            ) : playing ? (
+                              <>
+                                <Square className="h-3 w-3 fill-current" aria-hidden="true" />
+                                <span>إيقاف</span>
+                              </>
+                            ) : (
+                              <>
+                                <Volume2 className="h-3.5 w-3.5" aria-hidden="true" />
+                                <span>تجربة</span>
+                              </>
+                            )}
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+              </div>
+            ) : (
+              <ul className="mt-2.5 divide-y divide-[#f0f4f2]">
+                {featuredVoices.map((voice) => {
+                  const selected = voice.id === muezzinId;
+                  const playing = previewingId === voice.id;
+                  const loading = streamLoadingId === voice.id;
+                  return (
+                    <li
+                      key={voice.id}
+                      className="flex items-center justify-between gap-2 py-2.5 first:pt-1 last:pb-0"
+                    >
+                      <button
+                        type="button"
+                        onClick={() =>
+                          handleSelectVoiceItem(
+                            voice.id,
+                            voice.name,
+                            voice.audioUrl
+                          )
+                        }
+                        className="flex min-w-0 flex-1 items-center gap-2.5 text-right"
+                      >
+                        <span
+                          className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border transition-colors ${
                             selected
-                              ? 'font-bold text-[#0d4f3c]'
-                              : 'font-semibold text-[#172621]'
+                              ? 'border-[#146c53] bg-[#146c53] text-white'
+                              : 'border-[#c8d5cf]'
                           }`}
                         >
-                          {voice.name}
-                        </p>
-                        <p className="truncate text-[10.5px] text-[#6a7f77]">
-                          {voice.location} · {voice.toneNote}
-                        </p>
-                      </div>
-                    </button>
+                          {selected && <Check className="h-3 w-3" aria-hidden="true" />}
+                        </span>
+                        <div className="min-w-0 text-start">
+                          <p
+                            className={`truncate text-xs ${
+                              selected
+                                ? 'font-bold text-[#0d4f3c]'
+                                : 'font-semibold text-[#172621]'
+                            }`}
+                          >
+                            {voice.name}
+                          </p>
+                          <p className="truncate text-[10.5px] text-[#6a7f77]">
+                            {voice.location} · {voice.toneNote}
+                          </p>
+                        </div>
+                      </button>
 
-                    <button
-                      type="button"
-                      disabled={streamLoadingId === voice.id}
-                      onClick={() => handlePreviewVoice(voice)}
-                      aria-label={
-                        playing ? 'إيقاف المعاينة' : `تجربة صوت ${voice.name}`
-                      }
-                      className={`flex min-h-[32px] shrink-0 items-center gap-1 rounded-lg px-2.5 text-[11px] font-semibold transition-colors disabled:opacity-65 ${
-                        playing
-                          ? 'bg-[#c49a3a] text-white'
-                          : 'bg-[#e9f3ef] text-[#0d4f3c] hover:bg-[#d6ebe2]'
-                      }`}
-                    >
-                      {streamLoadingId === voice.id ? (
-                        <>
-                          <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-                          <span>جارٍ التحميل...</span>
-                        </>
-                      ) : playing ? (
-                        <>
-                          <Square className="h-3 w-3 fill-current" aria-hidden="true" />
-                          <span>إيقاف</span>
-                        </>
-                      ) : (
-                        <>
-                          <Volume2 className="h-3.5 w-3.5" aria-hidden="true" />
-                          <span>تجربة</span>
-                        </>
-                      )}
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          handlePreviewAudio({
+                            id: voice.id,
+                            audioUrl: voice.audioUrl,
+                            searchKeyword: voice.searchKeyword,
+                            allowArchiveFallback: true,
+                          })
+                        }
+                        aria-label={
+                          playing ? 'إيقاف المعاينة' : `تجربة صوت ${voice.name}`
+                        }
+                        className={`flex min-h-[32px] shrink-0 items-center gap-1 rounded-lg px-2.5 text-[11px] font-semibold transition-colors ${
+                          playing
+                            ? 'bg-[#c49a3a] text-white'
+                            : 'bg-[#e9f3ef] text-[#0d4f3c] hover:bg-[#d6ebe2]'
+                        }`}
+                      >
+                        {loading ? (
+                          <>
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                            <span>تحميل</span>
+                          </>
+                        ) : playing ? (
+                          <>
+                            <Square className="h-3 w-3 fill-current" aria-hidden="true" />
+                            <span>إيقاف</span>
+                          </>
+                        ) : (
+                          <>
+                            <Volume2 className="h-3.5 w-3.5" aria-hidden="true" />
+                            <span>تجربة</span>
+                          </>
+                        )}
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
           </section>
 
           {/* 3. Location & Calculation Method */}

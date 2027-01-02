@@ -17,10 +17,15 @@ import {
   X,
 } from 'lucide-react';
 import {
-  MUEZZIN_VOICES,
   playAdhanPreview,
   stopAdhanPreview,
 } from '../data/sunnahAndReligion';
+import {
+  getSelectedMuezzin,
+  MUEZZIN_VOICES as GLOBAL_MUEZZIN_VOICES,
+  playMuezzinAudioStream,
+  stopMuezzinAudioStream,
+} from '../data/muezzinAudioData';
 import { getOrFetchMushafPage, MushafPageData } from '../utils/quranIndexedDb';
 import {
   getCustomAdhanMeta,
@@ -156,8 +161,15 @@ export function PrayerFocusOverlay({
   const autoAdvanceTimerRef = useRef<number | null>(null);
   const closedManuallyRef = useRef(false);
 
+  const savedMuezzinMeta = useMemo(
+    () => (open ? getSelectedMuezzin() : getSelectedMuezzin()),
+    [open, muezzinId]
+  );
+
   const selectedVoice = useMemo(
-    () => MUEZZIN_VOICES.find((v) => v.id === muezzinId) ?? MUEZZIN_VOICES[0],
+    () =>
+      GLOBAL_MUEZZIN_VOICES.find((v) => v.id === muezzinId) ??
+      GLOBAL_MUEZZIN_VOICES[0],
     [muezzinId]
   );
 
@@ -165,10 +177,21 @@ export function PrayerFocusOverlay({
     if (isCustomAdhanId(muezzinId)) {
       return getCustomAdhanMeta(muezzinId)?.title || 'صوت أذان مخصّص';
     }
+    if (savedMuezzinMeta && (!muezzinId || savedMuezzinMeta.id === muezzinId)) {
+      return savedMuezzinMeta.name;
+    }
     return selectedVoice.name;
-  }, [muezzinId, selectedVoice.name]);
+  }, [muezzinId, savedMuezzinMeta, selectedVoice.name]);
+
+  const selectedAudioUrl = useMemo(() => {
+    if (savedMuezzinMeta && (!muezzinId || savedMuezzinMeta.id === muezzinId)) {
+      return savedMuezzinMeta.audioUrl;
+    }
+    return selectedVoice.audioUrl;
+  }, [muezzinId, savedMuezzinMeta, selectedVoice.audioUrl]);
 
   const stopAllAdhan = () => {
+    stopMuezzinAudioStream();
     stopCustomAdhanAudio();
     stopAdhanPreview();
   };
@@ -196,26 +219,42 @@ export function PrayerFocusOverlay({
       });
       return;
     }
-    playAdhanPreview(selectedVoice.previewFreqs, onDone);
+
+    const isRepoVoice = (muezzinId || '').startsWith('repo:');
+    void playMuezzinAudioStream(
+      {
+        id: muezzinId || selectedVoice.id,
+        audioUrl: selectedAudioUrl,
+        searchKeyword: isRepoVoice ? undefined : selectedVoice.searchKeyword,
+        allowArchiveFallback: !isRepoVoice,
+      },
+      {
+        onPlaying: () => {
+          if (!closedManuallyRef.current) {
+            setAdhanPlaying(true);
+          }
+        },
+        onEnded: () => {
+          if (!closedManuallyRef.current) {
+            onDone();
+          }
+        },
+        onError: () => {
+          if (!closedManuallyRef.current) {
+            // Soft built-in fallback only if remote MP3 fails
+            playAdhanPreview(selectedVoice.previewFreqs, onDone);
+          }
+        },
+      }
+    );
   };
 
+  // Unused auto-advance retained as no-op helper reference removed cleanly
   const clearAutoAdvance = () => {
     if (autoAdvanceTimerRef.current !== null) {
       window.clearTimeout(autoAdvanceTimerRef.current);
       autoAdvanceTimerRef.current = null;
     }
-  };
-
-  const scheduleAutoAdvanceToLock = () => {
-    clearAutoAdvance();
-    if (closedManuallyRef.current) return;
-    setTransitioningToLock(true);
-    autoAdvanceTimerRef.current = window.setTimeout(() => {
-      if (!closedManuallyRef.current) {
-        setTransitioningToLock(false);
-        setStage('lock');
-      }
-    }, 650);
   };
 
   // Consecutive Mushaf pages assigned for this prayer session
@@ -531,39 +570,30 @@ export function PrayerFocusOverlay({
 
           <button
             type="button"
-            disabled={transitioningToLock}
             onClick={() => {
               if (adhanPlaying) {
                 stopAllAdhan();
                 setAdhanPlaying(false);
-                // Stopping Adhan automatically transitions to Post-Prayer Adhkar & Wird lock screen
-                scheduleAutoAdvanceToLock();
               } else {
                 clearAutoAdvance();
                 setTransitioningToLock(false);
                 setAdhanPlaying(true);
                 playSelectedAdhan(() => {
                   setAdhanPlaying(false);
-                  scheduleAutoAdvanceToLock();
                 });
               }
             }}
-            className="mt-3.5 inline-flex items-center gap-1.5 rounded-xl bg-[#e4c678] px-4 py-2 text-xs font-bold text-[#0b382b] shadow-sm transition-transform active:scale-95 disabled:opacity-80"
+            className="mt-3.5 inline-flex items-center gap-1.5 rounded-xl bg-[#e4c678] px-4 py-2 text-xs font-bold text-[#0b382b] shadow-sm transition-transform active:scale-95"
           >
-            {transitioningToLock ? (
-              <>
-                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                <span>تم إيقاف الأذان · جارٍ فتح الأذكار...</span>
-              </>
-            ) : adhanPlaying ? (
+            {adhanPlaying ? (
               <>
                 <VolumeX className="h-4 w-4" aria-hidden="true" />
-                <span>إيقاف الأذان والانتقال للأذكار</span>
+                <span>إيقاف صوت الأذان</span>
               </>
             ) : (
               <>
                 <Volume2 className="h-4 w-4" aria-hidden="true" />
-                <span>إعادة تشغيل صوت الأذان</span>
+                <span>إعادة تشغيل الأذان</span>
               </>
             )}
           </button>
@@ -599,9 +629,7 @@ export function PrayerFocusOverlay({
             بدأت الصلاة (مؤقّت السكينة)
           </button>
           <p className="text-center text-[10.5px] text-white/65">
-            {transitioningToLock
-              ? 'جارٍ نقلك تلقائياً إلى شاشة أذكار ما بعد الصلاة والورد التتابعي المقفولة...'
-              : 'عند إيقاف الأذان أو انتهائه يتم الانتقال تلقائياً لشاشة الأذكار وصفحات الورد المقفولة'}
+            تبقى شاشة الأذان مفتوحة حتى تختار بنفسك أحد الزرّين أعلاه
           </p>
         </div>
       </div>
