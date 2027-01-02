@@ -1,9 +1,9 @@
 import { Capacitor } from '@capacitor/core';
 import { CapacitorUpdater } from '@capgo/capacitor-updater';
 
-export const CURRENT_APP_VERSION = '1.0.0';
-export const CURRENT_BUILD_NUMBER = 100;
-export const VERSION_RELEASE_DATE = '2027-01-01';
+export const CURRENT_APP_VERSION = '1.0.1';
+export const CURRENT_BUILD_NUMBER = 101;
+export const VERSION_RELEASE_DATE = '2027-01-02';
 
 export interface VersionMetadata {
   version: string;
@@ -40,6 +40,35 @@ export function compareVersions(local: string, remote: string): boolean {
     return parts[0] * 10000 + (parts[1] ?? 0) * 100 + (parts[2] ?? 0);
   };
   return parseNum(remote) > parseNum(local);
+}
+
+/**
+ * Automatically clears all Service Worker caches, unregisters old Service Workers,
+ * and reloads the page with a cache-busting query string while strictly preserving localStorage & IndexedDB.
+ */
+export async function applyWebFrontendUpdate(): Promise<void> {
+  try {
+    if (typeof window !== 'undefined') {
+      // 1. Clear all CacheStorage entries
+      if ('caches' in window) {
+        const keys = await caches.keys();
+        await Promise.all(keys.map((name) => caches.delete(name)));
+      }
+
+      // 2. Unregister all active Service Workers
+      if ('serviceWorker' in navigator) {
+        const registrations = await navigator.serviceWorker.getRegistrations();
+        await Promise.all(registrations.map((reg) => reg.unregister()));
+      }
+
+      // 3. Reload with cache-busting query string, keeping localStorage & IndexedDB untouched
+      const targetUrl = new URL(window.location.href);
+      targetUrl.searchParams.set('v_update', String(Date.now()));
+      window.location.replace(targetUrl.toString());
+    }
+  } catch {
+    window.location.reload();
+  }
 }
 
 export async function checkAndApplyUpdates(
@@ -83,26 +112,6 @@ export async function checkAndApplyUpdates(
     }
   }
 
-  onNotify(`يتوفر تحديث جديد (${remote.version})! يتم تحديث ملفات الواجهة والمنطق مع الحفاظ التام على بياناتك المحلية.`);
-}
-
-/**
- * Reloads the web app while clearing browser HTTP/ServiceWorker caches
- * so new frontend assets load instantly without touching localStorage or IndexedDB.
- */
-export function applyWebFrontendUpdate(): void {
-  try {
-    if (typeof window !== 'undefined') {
-      if ('caches' in window) {
-        void caches.keys().then((names) => {
-          names.forEach((name) => {
-            void caches.delete(name);
-          });
-        });
-      }
-      window.location.reload();
-    }
-  } catch {
-    window.location.reload();
-  }
+  onNotify(`يتوفر تحديث جديد (${remote.version})! جاري تفريغ الكاش وتحديث الواجهة...`);
+  await applyWebFrontendUpdate();
 }
