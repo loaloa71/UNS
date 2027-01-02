@@ -1,9 +1,9 @@
 import { Capacitor } from '@capacitor/core';
 import { CapacitorUpdater } from '@capgo/capacitor-updater';
 
-export const CURRENT_APP_VERSION = '1.0.2';
-export const CURRENT_BUILD_NUMBER = 102;
-export const VERSION_RELEASE_DATE = '2027-02-01';
+export const CURRENT_APP_VERSION = '1.0.3';
+export const CURRENT_BUILD_NUMBER = 103;
+export const VERSION_RELEASE_DATE = '2027-02-02';
 
 export interface VersionMetadata {
   version: string;

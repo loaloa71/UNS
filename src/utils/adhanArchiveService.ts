@@ -51,7 +51,7 @@ export function formatAdhanLength(sec?: number): string {
   return `${m}:${String(s).padStart(2, '0')}`;
 }
 
-// ── Sync metadata registry (used by Notification channels & headers) ──
+// ── Sync metadata registry ───────────────────────────────────────
 function readMetaMap(): Record<string, CustomAdhanMeta> {
   try {
     const raw = window.localStorage.getItem(CUSTOM_ADHAN_META_KEY);
@@ -67,7 +67,7 @@ function writeMetaMap(map: Record<string, CustomAdhanMeta>): void {
   try {
     window.localStorage.setItem(CUSTOM_ADHAN_META_KEY, JSON.stringify(map));
   } catch {
-    // ignore storage quota issues
+    // ignore
   }
 }
 
@@ -213,12 +213,11 @@ export async function downloadAdhanAudio(
   return record;
 }
 
-// ── Internet Archive Adhan MP3 Search ────────────────────────────
+// ── Internet Archive Adhan MP3 Search (Strict Advanced Search URL format) ──
 interface ArchiveDoc {
   identifier?: string;
   title?: string | string[];
   creator?: string | string[];
-  item_size?: number;
 }
 
 interface ArchiveFileEntry {
@@ -257,34 +256,31 @@ async function resolveBestMp3ForIdentifier(
 ): Promise<{ fileName: string; mp3Url: string; sizeBytes?: number; durationSec?: number } | null> {
   try {
     const res = await fetch(
-      `https://archive.org/metadata/${encodeURIComponent(identifier)}/files`,
-      { signal: AbortSignal.timeout(7_000) }
+      `https://archive.org/metadata/${encodeURIComponent(identifier)}`,
+      { signal: AbortSignal.timeout(8_000) }
     );
     if (!res.ok) return null;
-    const data = (await res.json()) as { result?: ArchiveFileEntry[] };
-    const files = Array.isArray(data.result) ? data.result : [];
+    const data = (await res.json()) as { files?: ArchiveFileEntry[] };
+    const files = Array.isArray(data.files) ? data.files : [];
 
     const mp3s = files.filter((f) => {
       const name = (f.name ?? '').toLowerCase();
       if (!name.endsWith('.mp3')) return false;
       const size = Number(f.size ?? 0);
-      // Skip tiny/broken clips or huge full-hour archives
-      if (size > 0 && (size < 25_000 || size > 20 * 1024 * 1024)) return false;
+      if (size > 0 && (size < 20_000 || size > 25 * 1024 * 1024)) return false;
       return true;
     });
 
     if (mp3s.length === 0) return null;
 
-    // Prefer original MP3 files whose name mentions adhan/athan/azan/fajr
     const score = (f: ArchiveFileEntry) => {
       const name = (f.name ?? '').toLowerCase();
       let s = 0;
       if (/(adhan|athan|azan|اذان|أذان|آذان)/.test(name)) s += 10;
       if (/(makkah|mecca|madina|haram|aqsa|fajr|مك|المدينة|الأقصى|الفجر)/.test(name)) s += 3;
       if (f.format === 'VBR MP3') s += 4;
-      if (name.includes('_64kb')) s -= 2;
       const len = parseArchiveLength(f.length);
-      if (len && len >= 30 && len <= 420) s += 5;
+      if (len && len >= 20 && len <= 450) s += 5;
       return s;
     };
 
@@ -314,50 +310,63 @@ export async function searchArchiveAdhan(
   const clean = sanitizeQuery(rawQuery);
   if (clean.length < 2) return [];
 
-  const hasAdhanWord = /(أذان|اذان|آذان|مؤذن|adhan|athan|azan|muezzin)/i.test(clean);
-  const adhanClause = '(adhan OR athan OR azan OR "أذان" OR "اذان" OR "مؤذن")';
+  // Strictly formatted advanced search URL per user request:
+  // https://archive.org/advancedsearch.php?q=title:(adhan OR اذان OR أذان) AND (${query}) AND mediatype:(audio)&fl[]=identifier,title&rows=10&output=json
+  const qStr = `title:(adhan OR اذان OR أذان) AND (${clean}) AND mediatype:(audio)`;
+  const params = new URLSearchParams({
+    q: qStr,
+    rows: '10',
+    output: 'json',
+  });
+  params.append('fl[]', 'identifier');
+  params.append('fl[]', 'title');
+  params.append('fl[]', 'creator');
+  params.append('sort[]', 'downloads desc');
 
-  const primaryQuery = hasAdhanWord
-    ? `mediatype:(audio) AND ("${clean}" OR title:(${clean}) OR creator:(${clean}))`
-    : `mediatype:(audio) AND (title:(${clean}) OR creator:(${clean}) OR subject:(${clean})) AND ${adhanClause}`;
-
-  const fetchDocs = async (q: string): Promise<ArchiveDoc[]> => {
-    const params = new URLSearchParams({
-      q,
-      rows: '10',
-      output: 'json',
-    });
-    params.append('fl[]', 'identifier');
-    params.append('fl[]', 'title');
-    params.append('fl[]', 'creator');
-    params.append('fl[]', 'item_size');
-    params.append('sort[]', 'downloads desc');
-
+  let docs: ArchiveDoc[] = [];
+  try {
     const res = await fetch(
       `https://archive.org/advancedsearch.php?${params.toString()}`,
       { signal: AbortSignal.timeout(10_000) }
     );
-    if (!res.ok) {
-      throw new Error('تعذر الاتصال بمكتبة Internet Archive حالياً.');
+    if (res.ok) {
+      const json = (await res.json()) as { response?: { docs?: ArchiveDoc[] } };
+      docs = Array.isArray(json.response?.docs) ? json.response.docs : [];
     }
-    const json = (await res.json()) as {
-      response?: { docs?: ArchiveDoc[] };
-    };
-    return Array.isArray(json.response?.docs) ? json.response.docs : [];
-  };
+  } catch {
+    // fallback below
+  }
 
-  let docs = await fetchDocs(primaryQuery);
+  // If strict query returned nothing, try broader query
   if (docs.length === 0) {
-    // Fallback broader search mentioning adhan keyword alongside terms
-    docs = await fetchDocs(`mediatype:(audio) AND ${clean} AND ${adhanClause}`);
+    try {
+      const broaderParams = new URLSearchParams({
+        q: `(${clean}) AND mediatype:(audio)`,
+        rows: '8',
+        output: 'json',
+      });
+      broaderParams.append('fl[]', 'identifier');
+      broaderParams.append('fl[]', 'title');
+      broaderParams.append('fl[]', 'creator');
+      const res2 = await fetch(
+        `https://archive.org/advancedsearch.php?${broaderParams.toString()}`,
+        { signal: AbortSignal.timeout(8_000) }
+      );
+      if (res2.ok) {
+        const json2 = (await res2.json()) as { response?: { docs?: ArchiveDoc[] } };
+        docs = Array.isArray(json2.response?.docs) ? json2.response.docs : [];
+      }
+    } catch {
+      // ignore
+    }
   }
-  if (docs.length === 0) {
-    return [];
-  }
+
+  if (docs.length === 0) return [];
 
   const settled = await Promise.allSettled(
     docs.slice(0, 8).map(async (doc): Promise<ArchiveAdhanResult | null> => {
       if (!doc.identifier) return null;
+      // Fetch direct MP3 from https://archive.org/metadata/${identifier}
       const mp3 = await resolveBestMp3ForIdentifier(doc.identifier);
       if (!mp3) return null;
       const title = asText(doc.title) || doc.identifier;
@@ -384,7 +393,7 @@ export async function searchArchiveAdhan(
   return results;
 }
 
-// ── Shared HTMLAudioElement Player (Preview + Offline Blob) ──────
+// ── Shared Audio Player for Previews & Offline Blobs ─────────────
 let activeAudioEl: HTMLAudioElement | null = null;
 let activeBlobUrl: string | null = null;
 
@@ -413,7 +422,7 @@ export function stopCustomAdhanAudio(): void {
 
 export function playCustomAdhanAudio(
   source: { blob?: Blob; url?: string },
-  callbacks: { onEnded?: () => void; onError?: () => void }
+  callbacks: { onPlaying?: () => void; onEnded?: () => void; onError?: (msg: string) => void }
 ): void {
   stopCustomAdhanAudio();
 
@@ -423,25 +432,40 @@ export function playCustomAdhanAudio(
     src = activeBlobUrl;
   }
   if (!src) {
-    callbacks.onError?.();
+    callbacks.onError?.('رابط الملف الصوتي غير صالح.');
     return;
   }
 
+  // Fresh Audio element without crossOrigin for smooth Android WebView playback
   const audio = new Audio(src);
   audio.preload = 'auto';
   activeAudioEl = audio;
+
+  audio.onplaying = () => {
+    callbacks.onPlaying?.();
+  };
 
   audio.onended = () => {
     stopCustomAdhanAudio();
     callbacks.onEnded?.();
   };
+
   audio.onerror = () => {
     stopCustomAdhanAudio();
-    callbacks.onError?.();
+    callbacks.onError?.('تعذر تشغيل التسجيل الصوتي. تحقق من الاتصال بالإنترنت.');
   };
 
-  void audio.play().catch(() => {
+  try {
+    audio.load();
+    const playPromise = audio.play();
+    if (playPromise !== undefined) {
+      playPromise.catch(() => {
+        stopCustomAdhanAudio();
+        callbacks.onError?.('تعذر تشغيل الصوت. قد يكون المتصفح حظر التشغيل التلقائي.');
+      });
+    }
+  } catch {
     stopCustomAdhanAudio();
-    callbacks.onError?.();
-  });
+    callbacks.onError?.('تعذر بدء تشغيل الملف الصوتي.');
+  }
 }
