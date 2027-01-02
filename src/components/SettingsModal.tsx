@@ -657,42 +657,8 @@ export function SettingsModal({
             )}
           </section>
 
-          {/* 0d. App Updates Section (قسّم التحديثات الجديد) */}
+          {/* 0d. App Updates Section (تحديثات التطبيق) */}
           <AppUpdatesSection onNotify={onNotify} />
-
-          {/* 0c. Live OTA Updates (التحديث الفوري عن بُعد) */}
-          <section className="rounded-2xl bg-white p-3.5 shadow-sm">
-            <div className="flex items-center justify-between gap-3">
-              <div className="min-w-0">
-                <div className="flex items-center gap-2 text-xs font-bold text-[#0d4f3c]">
-                  <Smartphone className="h-4 w-4 shrink-0 text-[#146c53]" aria-hidden="true" />
-                  <span>التحديث الفوري عن بُعد (Live OTA)</span>
-                </div>
-                <p className="mt-0.5 text-[11px] text-[#5e736b]">
-                  تحقق من وجود تحديثات برمجية سحابية وتنزيلها تلقائياً دون إعادة تثبيت ملف الـ APK.
-                </p>
-              </div>
-              <button
-                type="button"
-                disabled={otaChecking}
-                onClick={async () => {
-                  setOtaChecking(true);
-                  try {
-                    await checkForLiveUpdates((msg) => onNotify(msg));
-                  } finally {
-                    setOtaChecking(false);
-                  }
-                }}
-                className="flex h-10 shrink-0 items-center gap-1.5 rounded-xl bg-[#0d4f3c] px-3.5 text-xs font-bold text-white transition-colors hover:bg-[#146c53] disabled:opacity-60"
-              >
-                {otaChecking ? (
-                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                ) : (
-                  <span>التحقق من التحديثات</span>
-                )}
-              </button>
-            </div>
-          </section>
 
           {/* 1. Language Switcher */}
           <section className="rounded-2xl bg-white p-3.5 shadow-sm">

@@ -64,7 +64,7 @@ export function AppUpdatesSection({ onNotify }: AppUpdatesSectionProps) {
         <div className="min-w-0">
           <div className="flex items-center gap-2 text-xs font-bold text-[#0d4f3c]">
             <History className="h-4 w-4 shrink-0 text-[#146c53]" aria-hidden="true" />
-            <span>التحديثات (App Updates)</span>
+            <span>تحديثات التطبيق</span>
           </div>
           <p className="mt-0.5 text-[11px] text-[#5e736b]">
             الإصدار الحالي: <span className="font-extrabold text-[#0d4f3c]">v{CURRENT_APP_VERSION}</span> (آخر تحديث: {VERSION_RELEASE_DATE})
@@ -151,7 +151,7 @@ export function AppUpdatesSection({ onNotify }: AppUpdatesSectionProps) {
               <button
                 type="button"
                 onClick={() => setModalOpen(false)}
-                className="rounded-2xl bg-[#eef3f0] px-4 py-2.5 text-xs font-bold text-[#566b63] hover:bg-[#e0e8e4]"
+                className="rounded-2xl bg-[#eef6f0] px-4 py-2.5 text-xs font-bold text-[#566b63] hover:bg-[#e0e8e4]"
               >
                 لاحقاً
               </button>
