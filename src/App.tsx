@@ -654,23 +654,31 @@ export default function App() {
     });
   }, [prayerFocusOpen, prayerFocusStrict, studySession]);
 
-  // Web foreground interval check so preview/browser auto-triggers on exact prayer minute
+  // Web foreground interval check: checks every second if currentTime >= prayerTime (within 5-min window), ensuring each prayer triggers once per day via localStorage
   useEffect(() => {
     if (!autoLockEnabled) return;
     const checkTriggers = () => {
       const now = new Date();
+      const dateStr = now.toISOString().slice(0, 10);
       const events = getUpcomingPrayerTriggers(
         cityId,
         calcMethodId,
         autoLockDelayMin,
-        new Date(now.getTime() - 60_000)
+        new Date(now.getTime() - 300_000)
       );
+
       for (const ev of events) {
-        const diffMs = now.getTime() - ev.triggerDate.getTime();
-        if (diffMs >= 0 && diffMs < 60_000) {
-          const triggerKey = `${ev.id}-${ev.triggerDate.toDateString()}-${ev.triggerDate.getHours()}:${ev.triggerDate.getMinutes()}`;
-          if (!firedTriggerKeysRef.current.has(triggerKey)) {
-            firedTriggerKeysRef.current.add(triggerKey);
+        const triggerTime = ev.triggerDate.getTime();
+        const nowTime = now.getTime();
+        const diffMs = nowTime - triggerTime;
+
+        // Check if currentTime >= prayerTime within a 5-minute window (0 to 300,000 ms)
+        if (diffMs >= 0 && diffMs <= 300_000) {
+          const storageKey = `lastTriggeredPrayer_${dateStr}_${ev.prayerKey}_${ev.delayMinutes}`;
+          const alreadyTriggered = window.localStorage.getItem(storageKey);
+
+          if (!alreadyTriggered) {
+            window.localStorage.setItem(storageKey, 'true');
             fireUrgentPreviewNotification(ev.prayerName, userName);
             openStrictRetreatLock(
               ev.prayerName,
@@ -680,12 +688,13 @@ export default function App() {
                 minute: '2-digit',
               })
             );
+            break;
           }
-          break;
         }
       }
     };
-    const timer = window.setInterval(checkTriggers, 15_000);
+
+    const timer = window.setInterval(checkTriggers, 1000);
     return () => window.clearInterval(timer);
   }, [autoLockEnabled, cityId, calcMethodId, autoLockDelayMin, userName, openStrictRetreatLock]);
 

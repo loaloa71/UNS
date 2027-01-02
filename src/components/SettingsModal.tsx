@@ -40,9 +40,9 @@ import {
 } from '../data/i18n';
 import {
   MUEZZIN_VOICES,
-  playAdhanPreview,
-  stopAdhanPreview,
-} from '../data/sunnahAndReligion';
+  playMuezzinAudioStream,
+  stopMuezzinAudioStream,
+} from '../data/muezzinAudioData';
 import {
   AladhanOfflineCache,
   fetchAndCacheAladhanMonthlySchedule,
@@ -158,6 +158,7 @@ export function SettingsModal({
   const [locating, setLocating] = useState(false);
   const [locationHint, setLocationHint] = useState<string>('');
   const [previewingId, setPreviewingId] = useState<string | null>(null);
+  const [streamLoadingId, setStreamLoadingId] = useState<string | null>(null);
   const [customPreviewId, setCustomPreviewId] = useState<string | null>(null);
   const [widgetPreviewOpen, setWidgetPreviewOpen] = useState(true);
   const [otaChecking, setOtaChecking] = useState(false);
@@ -197,9 +198,10 @@ export function SettingsModal({
   const systemDst = isSystemDSTActive();
 
   const handleClose = () => {
-    stopAdhanPreview();
+    stopMuezzinAudioStream();
     stopCustomAdhanAudio();
     setPreviewingId(null);
+    setStreamLoadingId(null);
     setCustomPreviewId(null);
     onClose();
   };
@@ -271,17 +273,30 @@ export function SettingsModal({
     );
   };
 
-  const handlePreviewVoice = (voiceId: string, freqs: number[]) => {
+  const handlePreviewVoice = (voice: (typeof MUEZZIN_VOICES)[number]) => {
     stopCustomAdhanAudio();
     setCustomPreviewId(null);
-    if (previewingId === voiceId) {
-      stopAdhanPreview();
+    if (previewingId === voice.id) {
+      stopMuezzinAudioStream();
       setPreviewingId(null);
+      setStreamLoadingId(null);
       return;
     }
-    setPreviewingId(voiceId);
-    playAdhanPreview(freqs, () => {
-      setPreviewingId(null);
+    setStreamLoadingId(voice.id);
+    playMuezzinAudioStream(voice, {
+      onPlaying: () => {
+        setStreamLoadingId(null);
+        setPreviewingId(voice.id);
+      },
+      onEnded: () => {
+        setStreamLoadingId(null);
+        setPreviewingId(null);
+      },
+      onError: (errMsg) => {
+        setStreamLoadingId(null);
+        setPreviewingId(null);
+        onNotify(errMsg);
+      },
     });
   };
 
@@ -788,19 +803,23 @@ export function SettingsModal({
 
                     <button
                       type="button"
-                      onClick={() =>
-                        handlePreviewVoice(voice.id, voice.previewFreqs)
-                      }
+                      disabled={streamLoadingId === voice.id}
+                      onClick={() => handlePreviewVoice(voice)}
                       aria-label={
-                        playing ? 'إيقاف التجربة' : `تجربة صوت ${voice.name}`
+                        playing ? 'إيقاف المعاينة' : `تجربة صوت ${voice.name}`
                       }
-                      className={`flex min-h-[32px] shrink-0 items-center gap-1 rounded-lg px-2.5 text-[11px] font-semibold transition-colors ${
+                      className={`flex min-h-[32px] shrink-0 items-center gap-1 rounded-lg px-2.5 text-[11px] font-semibold transition-colors disabled:opacity-65 ${
                         playing
                           ? 'bg-[#c49a3a] text-white'
                           : 'bg-[#e9f3ef] text-[#0d4f3c] hover:bg-[#d6ebe2]'
                       }`}
                     >
-                      {playing ? (
+                      {streamLoadingId === voice.id ? (
+                        <>
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                          <span>جارٍ التحميل...</span>
+                        </>
+                      ) : playing ? (
                         <>
                           <Square className="h-3 w-3 fill-current" aria-hidden="true" />
                           <span>إيقاف</span>
@@ -822,8 +841,9 @@ export function SettingsModal({
               onSelectMuezzin={(id) => onSelectMuezzin(id)}
               onResetToDefault={() => onSelectMuezzin(MUEZZIN_VOICES[0].id)}
               onStopOtherPreview={() => {
-                stopAdhanPreview();
+                stopMuezzinAudioStream();
                 setPreviewingId(null);
+                setStreamLoadingId(null);
               }}
               onNotify={onNotify}
               activeCustomPreviewId={customPreviewId}

@@ -246,8 +246,7 @@ export function PrayerFocusOverlay({
         setAdhanPlaying(true);
         playSelectedAdhan(() => {
           setAdhanPlaying(false);
-          // Automatically transition to Post-Prayer Adhkar & Sequential Wird lock screen
-          scheduleAutoAdvanceToLock();
+          // When Adhan finishes naturally, keep screen open indefinitely as requested
         });
       }
     } else {
