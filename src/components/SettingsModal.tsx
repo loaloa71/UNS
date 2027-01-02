@@ -52,8 +52,6 @@ import {
   checkAndroidAdhanPermissions,
   requestAndroidAdhanPermissions,
 } from '../utils/capacitorNotifications';
-import { AdhanArchiveSearchPanel } from './AdhanArchiveSearchPanel';
-import { stopCustomAdhanAudio } from '../utils/adhanArchiveService';
 import { reverseGeocodeCoordinates } from '../utils/reverseGeocode';
 import { checkForLiveUpdates } from '../utils/otaUpdateService';
 import { AppUpdatesSection } from './AppUpdatesSection';
@@ -199,10 +197,8 @@ export function SettingsModal({
 
   const handleClose = () => {
     stopMuezzinAudioStream();
-    stopCustomAdhanAudio();
     setPreviewingId(null);
     setStreamLoadingId(null);
-    setCustomPreviewId(null);
     onClose();
   };
 
@@ -274,8 +270,6 @@ export function SettingsModal({
   };
 
   const handlePreviewVoice = (voice: (typeof MUEZZIN_VOICES)[number]) => {
-    stopCustomAdhanAudio();
-    setCustomPreviewId(null);
     if (previewingId === voice.id) {
       stopMuezzinAudioStream();
       setPreviewingId(null);
@@ -835,20 +829,6 @@ export function SettingsModal({
                 );
               })}
             </ul>
-
-            <AdhanArchiveSearchPanel
-              muezzinId={muezzinId}
-              onSelectMuezzin={(id) => onSelectMuezzin(id)}
-              onResetToDefault={() => onSelectMuezzin(MUEZZIN_VOICES[0].id)}
-              onStopOtherPreview={() => {
-                stopMuezzinAudioStream();
-                setPreviewingId(null);
-                setStreamLoadingId(null);
-              }}
-              onNotify={onNotify}
-              activeCustomPreviewId={customPreviewId}
-              onChangeCustomPreviewId={setCustomPreviewId}
-            />
           </section>
 
           {/* 3. Location & Calculation Method */}
